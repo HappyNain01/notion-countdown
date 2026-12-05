@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notion Countdown</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #ffffff; --fg: #292929; --muted: #666666;
+    --tile: #202020; --tile-fg: #ffffff; --line: #e8e8e8;
+    --panel: #ffffff; --shadow: 0 7px 20px rgba(0,0,0,.13);
+    --accent: #777777;
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #171717; --fg: #f2f2f2; --muted: #aaaaaa;
+    --tile: #303030; --tile-fg: #ffffff; --line: #383838;
+    --panel: #242424; --shadow: 0 8px 24px rgba(0,0,0,.35);
+    --accent: #b8b8b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: transparent;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--fg);
+  }
+  .widget {
+    position: relative; min-height: 330px; width: 100%; padding: 54px 22px 22px;
+    background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+    border-radius: 12px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 22px;
+    transition: background .2s, color .2s;
+  }
+  .topbar { position:absolute; top:14px; right:14px; display:flex; gap:8px; }
+  button {
+    border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+    border-radius: 999px; padding: 9px 13px; font: inherit; cursor: pointer;
+  }
+  button:hover { filter: brightness(.94); }
+  .icon-btn { width: 38px; height: 38px; padding: 0; display:grid; place-items:center; font-size:18px; }
+  h1 { font-size: clamp(22px, 4vw, 30px); font-weight: 600; margin: 0; text-align:center; }
+  .countdown { display:flex; align-items:flex-start; justify-content:center; gap: clamp(9px, 2.3vw, 22px); flex-wrap:wrap; }
+  .unit { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  .digits { display:flex; gap:5px; }
+  .digit {
+    width: clamp(34px, 8vw, 58px); height: clamp(56px, 11vw, 80px);
+    display:grid; place-items:center; background:var(--tile); color:var(--tile-fg);
+    border-radius:8px; box-shadow:var(--shadow);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:clamp(27px, 6vw, 43px); font-weight:300; letter-spacing:1px;
+    font-variant-numeric:tabular-nums;
+  }
+  .unit-label { color:var(--muted); font-size:15px; }
+  .status { min-height:20px; color:var(--muted); font-size:13px; text-align:center; }
+  .footer { display:flex; align-items:center; justify-content:center; gap:9px; color:var(--muted); font-size:12px; }
+  .footer .dot { width:5px; height:5px; background:var(--accent); border-radius:50%; }
+  dialog {
+    width:min(390px, calc(100% - 28px)); border:1px solid var(--line);
+    border-radius:14px; padding:22px; color:var(--fg); background:var(--panel);
+    box-shadow:0 18px 55px rgba(0,0,0,.25);
+  }
+  dialog::backdrop { background:rgba(0,0,0,.42); }
+  dialog h2 { margin:0 0 16px; font-size:19px; }
+  label { display:block; margin:13px 0 6px; color:var(--muted); font-size:13px; }
+  input {
+    width:100%; padding:11px 12px; border:1px solid var(--line);
+    border-radius:8px; background:var(--bg); color:var(--fg); font:inherit;
+  }
+  .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+  .primary { background:var(--tile); color:var(--tile-fg); border-color:var(--tile); }
+  @media (max-width:420px) {
+    .widget { min-height:300px; padding-left:10px; padding-right:10px; }
+    .countdown { gap:10px; }
+    .digit { width:31px; height:51px; font-size:25px; }
+    .unit-label { font-size:13px; }
+  }
+</style>
+</head>
+<body>
+<main class="widget" id="widget" data-theme="light">
+  <div class="topbar">
+    <button id="themeBtn" title="Toggle dark mode" aria-label="Toggle dark mode">☾</button>
+    <button class="icon-btn" id="settingsBtn" title="Timer settings" aria-label="Timer settings">⚙</button>
+  </div>
+  <h1 id="heading">Time left</h1>
+  <section class="countdown" aria-live="off">
+    <div class="unit"><div class="digits" id="days"><span class="digit">00</span><span class="digit">00</span><span class="digit">00</span></div><div class="unit-label">Days</div></div>
+    <div class="unit"><div class="digits" id="hours"><span class="digit">00</span><span class="digit">00</span></div><div class="unit-label">Hours</div></div>
+    <div class="unit"><div class="digits" id="minutes"><span class="digit">00</span><span class="digit">00</span></div><div class="unit-label">Minutes</div></div>
+    <div class="unit"><div class="digits" id="seconds"><span class="digit">00</span><span class="digit">00</span></div><div class="unit-label">Seconds</div></div>
+  </section>
+  <div class="status" id="status">Counting down to your deadline</div>
+  <div class="footer"><span class="dot"></span><span>Personal countdown</span></div>
+</main>
+
+<dialog id="settings">
+  <form id="settingsForm">
+    <h2>Customize your timer</h2>
+    <label for="titleInput">Timer title</label>
+    <input id="titleInput" maxlength="48" placeholder="Time left">
+    <label for="deadlineInput">Deadline (your local time)</label>
+    <input id="deadlineInput" type="datetime-local" required>
+    <div class="actions">
+      <button type="button" id="cancelBtn">Cancel</button>
+      <button class="primary" type="submit">Save timer</button>
+    </div>
+  </form>
+</dialog>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const widget = $('widget'), dialog = $('settings');
+  const defaults = { title: 'Time left', deadline: '2026-12-31T23:59', theme: 'light' };
+  let config = { ...defaults };
+  try {
+    const saved = JSON.parse(localStorage.getItem('notion-countdown-config') || '{}');
+    config = { ...config, ...saved };
+  } catch (_) {}
+  if (!config.deadline || Number.isNaN(new Date(config.deadline).getTime())) config.deadline = defaults.deadline;
+
+  function persist() {
+    try { localStorage.setItem('notion-countdown-config', JSON.stringify(config)); } catch (_) {}
+  }
+  function renderTheme() {
+    widget.dataset.theme = config.theme === 'dark' ? 'dark' : 'light';
+    $('themeBtn').textContent = config.theme === 'dark' ? '☀' : '☾';
+    $('themeBtn').title = config.theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+  }
+  function digits(id, value, width) {
+    const str = String(value).padStart(width, '0').slice(-width);
+    $(id).innerHTML = [...str].map(n => `<span class="digit">${n}</span>`).join('');
+  }
+  function tick() {
+    $('heading').textContent = config.title || 'Time left';
+    const remaining = new Date(config.deadline).getTime() - Date.now();
+    if (!Number.isFinite(remaining) || remaining <= 0) {
+      digits('days', 0, 3); digits('hours', 0, 2); digits('minutes', 0, 2); digits('seconds', 0, 2);
+      $('status').textContent = 'Deadline reached';
+      return;
+    }
+    let s = Math.floor(remaining / 1000);
+    const days = Math.floor(s / 86400); s %= 86400;
+    const hours = Math.floor(s / 3600); s %= 3600;
+    const minutes = Math.floor(s / 60); const seconds = s % 60;
+    digits('days', days, 3); digits('hours', hours, 2);
+    digits('minutes', minutes, 2); digits('seconds', seconds, 2);
+    $('status').textContent = 'Counting down to your deadline';
+  }
+  $('themeBtn').addEventListener('click', () => {
+    config.theme = config.theme === 'dark' ? 'light' : 'dark';
+    renderTheme(); persist();
+  });
+  $('settingsBtn').addEventListener('click', () => {
+    $('titleInput').value = config.title;
+    $('deadlineInput').value = config.deadline;
+    dialog.showModal();
+  });
+  $('cancelBtn').addEventListener('click', () => dialog.close());
+  $('settingsForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const chosen = new Date($('deadlineInput').value);
+    if (!Number.isFinite(chosen.getTime())) return;
+    config.title = $('titleInput').value.trim() || 'Time left';
+    config.deadline = $('deadlineInput').value;
+    persist(); tick(); dialog.close();
+  });
+  renderTheme(); tick(); setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
